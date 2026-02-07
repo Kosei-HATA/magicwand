@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+sounddevice
+numpy
+resampy
+silero-vad
+faster-whisper
+websockets
+python-multipart
+requests
+Levenshtein
+pykakasi
+jellyfish

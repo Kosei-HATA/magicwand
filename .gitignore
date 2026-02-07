@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual Environment
+venv/
+.venv/
+
+# IDEs
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Project specific
+models/  # Logic is likely to trigger model downloads, usually we don't commit them if large, but silero/whisper might be cache.
+# But just in case user downloads models locally.

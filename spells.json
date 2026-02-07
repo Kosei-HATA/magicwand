@@ -1,0 +1,73 @@
+{
+    "fireball": [
+        "fireball",
+        "ファイアボール",
+        "火の玉"
+    ],
+    "heal": [
+        "heal",
+        "回復",
+        "ヒール"
+    ],
+    "shield": [
+        "protego",
+        "プロテego",
+        "shield",
+        "シールド"
+    ],
+    "attack_fire_basic": [
+        "fireball",
+        "ファイアボール",
+        "インセンディオ",
+        "燃えろ"
+    ],
+    "attack_lightning_fast": [
+        "thunder",
+        "サンダー",
+        "ライトニング",
+        "雷よ"
+    ],
+    "attack_ice_freeze": [
+        "blizzard",
+        "ブリザード",
+        "フリーズ",
+        "凍れ"
+    ],
+    "defense_shield": [
+        "protego",
+        "プロテゴ",
+        "シールド",
+        "守れ",
+        "バリア"
+    ],
+    "utility_unlock": [
+        "alohomora",
+        "アロホモラ",
+        "開け",
+        "アンロック"
+    ],
+    "utility_heal": [
+        "heal",
+        "ヒール",
+        "回復",
+        "キュア"
+    ],
+    "summon_familiar_drone": [
+        "deploy drone",
+        "ドローン射出",
+        "ファンネル",
+        "行け"
+    ],
+    "ultimate_tech_nuke": [
+        "sudo rm rf",
+        "スードゥー",
+        "システム強制終了",
+        "デバッグモード"
+    ],
+    "ultimate_finish": [
+        "avada kedavra",
+        "アバダケダブラ",
+        "エクスペクトパトローナム",
+        "終わりだ"
+    ]
+}

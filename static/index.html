@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MagicWand Audio Tester</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            padding: 20px;
+            text-align: center;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            margin: 10px;
+            cursor: pointer;
+        }
+
+        #status {
+            margin-top: 20px;
+            font-weight: bold;
+        }
+
+        #log {
+            margin-top: 20px;
+            text-align: left;
+            background: #f0f0f0;
+            padding: 10px;
+            height: 300px;
+            overflow-y: scroll;
+            white-space: pre-wrap;
+        }
+
+        input,
+        select {
+            padding: 5px;
+            font-size: 16px;
+        }
+
+        .control-panel {
+            border: 1px solid #ccc;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>MagicWand Tester</h1>
+
+    <div class="control-panel">
+        <h3>Configuration</h3>
+        <label>Language:
+            <select id="langSelect">
+                <option value="ja">Japanese</option>
+                <option value="en">English</option>
+            </select>
+        </label>
+        <label>Task:
+            <select id="taskSelect">
+                <option value="transcribe">Transcribe</option>
+                <option value="translate">Translate</option>
+            </select>
+        </label>
+        <button onclick="updateConfig()">Update Config</button>
+    </div>
+
+    <div class="control-panel">
+        <h3>Spells</h3>
+        <textarea id="spellPayload" rows="4" style="width: 100%;">
+{
+    "spells": [
+        {"id": "fireball", "variations": ["fireball", "ファイアボール"]},
+        {"id": "heal", "variations": ["heal", "ヒール"]}
+    ]
+}
+        </textarea>
+        <br>
+        <button onclick="registerSpells()">Register Spells</button>
+    </div>
+
+    <div class="control-panel">
+        <h3>Microphone Streaming</h3>
+        <button id="startBtn" onclick="startStreaming()">Start Streaming</button>
+        <button id="stopBtn" onclick="stopStreaming()" disabled>Stop Streaming</button>
+        <div id="status">Disconnected</div>
+    </div>
+
+    <div id="log">Log output...</div>
+
+    <script>
+        let audioContext;
+        let processor;
+        let input;
+        let ws;
+        const SAMPLE_RATE = 16000;
+
+        function log(msg) {
+            const el = document.getElementById("log");
+            el.textContent += msg + "\n";
+            el.scrollTop = el.scrollHeight;
+        }
+
+        async function updateConfig() {
+            const lang = document.getElementById("langSelect").value;
+            const task = document.getElementById("taskSelect").value;
+            try {
+                const res = await fetch("/config/language", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ language: lang, task: task })
+                });
+                const data = await res.json();
+                log("Config updated: " + JSON.stringify(data));
+            } catch (e) {
+                log("Error updating config: " + e);
+            }
+        }
+
+        async function registerSpells() {
+            const payload = document.getElementById("spellPayload").value;
+            try {
+                const res = await fetch("/spells", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: payload
+                });
+                const data = await res.json();
+                log("Spells registered: " + JSON.stringify(data));
+            } catch (e) {
+                log("Error registering spells: " + e);
+            }
+        }
+
+        async function startStreaming() {
+            try {
+                // Initialize WebSocket
+                const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+                ws = new WebSocket(`${protocol}//${window.location.host}/ws/audio`);
+
+                ws.onopen = () => {
+                    log("WebSocket Connected");
+                    document.getElementById("status").textContent = "Connected & Streaming";
+                    document.getElementById("startBtn").disabled = true;
+                    document.getElementById("stopBtn").disabled = false;
+                };
+
+                ws.onmessage = (event) => {
+                    try {
+                        const data = JSON.parse(event.data);
+                        if (data.type === "transcription") {
+                            log("Server: " + data.text);
+                            // Visual highlight?
+                        }
+                    } catch (e) {
+                        log("Received: " + event.data);
+                    }
+                };
+
+                ws.onclose = () => {
+                    log("WebSocket Disconnected");
+                    stopStreaming();
+                };
+
+                ws.onerror = (e) => log("WebSocket Error: " + e);
+
+                // Initialize Audio
+                audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: SAMPLE_RATE });
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                input = audioContext.createMediaStreamSource(stream);
+
+                // Processor
+                // Buffer size 4096 is a good balance
+                processor = audioContext.createScriptProcessor(4096, 1, 1);
+
+                input.connect(processor);
+                processor.connect(audioContext.destination);
+
+                processor.onaudioprocess = (e) => {
+                    if (ws && ws.readyState === WebSocket.OPEN) {
+                        const inputData = e.inputBuffer.getChannelData(0); // Float32Array
+
+                        // Downsampling might be needed if audioContext.sampleRate > 16000
+                        // But since we requested 16000 in constructor, browser should try to handle it.
+                        // However, some browsers/hardware ignore the sampleRate param.
+                        // Let's check:
+                        if (audioContext.sampleRate !== SAMPLE_RATE) {
+                            // Simple decimation if needed, but preferably use AudioWorklet or offline context.
+                            // For this simple test, we just send raw. Server expects 16k.
+                            // If mismatched, server Whisper might sound mickey mouse or slow.
+                            // Ideally we implement resampler here.
+
+                            // Naive resampling
+                            const ratio = audioContext.sampleRate / SAMPLE_RATE;
+                            const newLength = Math.round(inputData.length / ratio);
+                            const resampled = new Float32Array(newLength);
+                            for (let i = 0; i < newLength; i++) {
+                                resampled[i] = inputData[Math.floor(i * ratio)];
+                            }
+                            ws.send(resampled.buffer);
+                        } else {
+                            ws.send(inputData.buffer);
+                        }
+                    }
+                };
+
+            } catch (e) {
+                log("Error starting audio: " + e);
+            }
+        }
+
+        function stopStreaming() {
+            if (processor) {
+                processor.disconnect();
+                processor = null;
+            }
+            if (input) {
+                input.disconnect();
+                input = null;
+            }
+            if (audioContext) {
+                audioContext.close();
+                audioContext = null;
+            }
+            if (ws) {
+                ws.close();
+                ws = null;
+            }
+            document.getElementById("status").textContent = "Disconnected";
+            document.getElementById("startBtn").disabled = false;
+            document.getElementById("stopBtn").disabled = true;
+        }
+    </script>
+</body>
+
+</html>
